@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>수다방</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #faf7f2;
+      color: #1c1917;
+      margin: 0;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="bg-[#faf7f2] text-stone-900 min-h-screen antialiased">
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- 상단 헤더: 방 이름 변경 및 로비/채팅 탭 전환 -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-stone-200 px-4 py-3">
+      <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="text-2xl select-none" aria-hidden="true">🌿</span>
+          <div class="flex items-center gap-2 min-w-0">
+            <h1 id="roomTitleText" class="text-lg sm:text-xl font-bold text-stone-800 truncate">수다방</h1>
+            <button
+              id="editRoomNameBtn"
+              type="button"
+              class="px-2.5 py-1 text-xs font-medium rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 transition cursor-pointer shrink-0"
+            >
+              이름 변경
+            </button>
+          </div>
+        </div>
+
+        <nav class="flex items-center gap-2" aria-label="메인 메뉴">
+          <button
+            id="tabLobbyBtn"
+            type="button"
+            class="px-3.5 py-2 rounded-xl text-sm font-semibold bg-amber-500 text-white shadow-sm transition cursor-pointer"
+          >
+            로비
+          </button>
+          <button
+            id="tabChatsBtn"
+            type="button"
+            class="px-3.5 py-2 rounded-xl text-sm font-semibold bg-stone-100 hover:bg-stone-200 text-stone-700 transition cursor-pointer"
+          >
+            채팅
+          </button>
+          <button
+            id="openProfileBtn"
+            type="button"
+            class="px-3 py-2 rounded-xl text-sm font-medium bg-stone-100 hover:bg-stone-200 text-stone-700 transition cursor-pointer flex items-center gap-1.5"
+          >
+            <span id="myHeaderAvatar">🍵</span>
+            <span id="myHeaderName" class="max-w-[90px] truncate">친구</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- 안내 메시지 배너 -->
+    <div id="noticeBanner" class="hidden" role="status" aria-live="polite"></div>
+
+    <!-- 메인 콘텐츠 영역 (로비 / 참여 중 채팅 목록 / 채팅방) -->
+    <main class="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6">
+      <!-- 로비 뷰 -->
+      <section id="lobbyView" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- 내 프로필 & 8글자 친구 ID 카드 -->
+        <div class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-3xl border border-stone-200 p-5 shadow-sm">
+            <div class="flex items-center gap-4">
+              <div
+                id="myProfileBadge"
+                class="w-14 h-14 rounded-2xl bg-emerald-100 text-stone-800 flex items-center justify-center text-2xl font-bold shrink-0"
+              >
+                🍵
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <h2 id="myProfileName" class="text-base font-bold text-stone-800 truncate">나</h2>
+                  <span class="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>온라인
+                  </span>
+                </div>
+                <p class="text-xs text-stone-500 mt-1">내 친구 ID (8글자)</p>
+                <div class="mt-1.5 flex items-center gap-2">
+                  <code id="myFriendCode" class="px-2.5 py-1 rounded-lg bg-stone-100 text-stone-800 text-xs font-mono font-semibold tracking-wider">--------</code>
+                  <button
+                    id="copyCodeBtn"
+                    type="button"
+                    class="px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-100 hover:bg-amber-200 text-amber-900 transition cursor-pointer"
+                  >
+                    복사
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 로비에서 바로 바꾸는 내 이름 설정 -->
+            <form id="quickNameForm" class="mt-4 pt-4 border-t border-stone-100">
+              <label for="quickNameInput" class="block text-xs font-semibold text-stone-600 mb-1.5">내 이름 설정</label>
+              <div class="flex gap-2">
+                <input
+                  id="quickNameInput"
+                  type="text"
+                  maxlength="20"
+                  placeholder="표시할 이름 입력"
+                  class="flex-1 min-w-0 px-3.5 py-2 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                />
+                <button
+                  type="submit"
+                  class="px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-900 text-white text-xs sm:text-sm font-semibold transition cursor-pointer shrink-0"
+                >
+                  저장
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 친구 추가 카드 -->
+          <div class="bg-white rounded-3xl border border-stone-200 p-5 shadow-sm">
+            <h3 class="text-sm font-bold text-stone-800 mb-2">친구 추가</h3>
+            <p class="text-xs text-stone-500 mb-3">친구의 8글자 ID를 입력해 친구 목록에 추가하세요.</p>
+            <form id="addFriendForm" class="flex gap-2">
+              <input
+                id="friendCodeInput"
+                type="text"
+                maxlength="8"
+                placeholder="8글자 ID 입력"
+                class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-amber-400"
+              />
+              <button
+                type="submit"
+                class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold transition cursor-pointer shrink-0"
+              >
+                추가
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- 친구 목록 & 온라인 친구 카드 -->
+        <div class="lg:col-span-7 bg-white rounded-3xl border border-stone-200 p-5 shadow-sm flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">
+            <div>
+              <h2 class="text-base font-bold text-stone-800">친구 목록</h2>
+              <p class="text-xs text-stone-500">친구를 선택하면 1대1 대화를 바로 시작할 수 있어요.</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <span id="onlineFriendsCount" class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold">
+                온라인 0명
+              </span>
+              <span id="totalFriendsCount" class="px-2.5 py-1 rounded-full bg-stone-100 text-stone-600 font-medium">
+                전체 0명
+              </span>
+            </div>
+          </div>
+
+          <div id="friendsListContainer" class="mt-4 space-y-2.5">
+            <div class="text-center py-10 text-sm text-stone-400">
+              아직 추가된 친구가 없어요. 8글자 ID로 친구를 추가해 보세요!
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 참여 중인 채팅 목록 뷰 ('채팅' 탭) -->
+      <section id="chatsListView" class="hidden bg-white rounded-3xl border border-stone-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between pb-3 border-b border-stone-100">
+          <div>
+            <h2 class="text-base font-bold text-stone-800">참여 중인 채팅</h2>
+            <p class="text-xs text-stone-500">참여 중인 1대1 대화나 수다방으로 바로 들어가세요.</p>
+          </div>
+          <button
+            id="openGroupRoomBtn"
+            type="button"
+            class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-semibold transition cursor-pointer"
+          >
+            수다방 입장
+          </button>
+        </div>
+        <div id="joinedChatsContainer" class="mt-4 space-y-2.5">
+          <div class="text-center py-10 text-sm text-stone-400">
+            참여 중인 채팅이 아직 없어요.
+          </div>
+        </div>
+      </section>
+
+      <!-- 활성 채팅방 뷰 -->
+      <section id="roomView" class="hidden bg-white rounded-3xl border border-stone-200 shadow-sm overflow-hidden flex flex-col h-[72vh] min-h-[440px]">
+        <div class="px-4 py-3 border-b border-stone-200 bg-stone-50 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button
+              id="backFromRoomBtn"
+              type="button"
+              class="px-3 py-1.5 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-xs font-semibold text-stone-700 transition cursor-pointer shrink-0"
+            >
+              뒤로
+            </button>
+            <div class="min-w-0">
+              <h2 id="activeChatTitle" class="text-sm sm:text-base font-bold text-stone-800 truncate">수다방</h2>
+              <p id="activeChatSubtitle" class="text-xs text-stone-500 truncate">실시간 대화</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="messagesContainer" class="flex-1 overflow-y-auto p-4 space-y-3 bg-[#fdfcfa]">
+          <div class="text-center text-xs text-stone-400 py-6">메시지를 불러오는 중이에요...</div>
+        </div>
+
+        <form id="messageForm" class="p-3 border-t border-stone-200 bg-white flex gap-2">
+          <input
+            id="messageInput"
+            type="text"
+            placeholder="메시지를 입력하세요..."
+            autocomplete="off"
+            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+          />
+          <button
+            type="submit"
+            class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold transition cursor-pointer shrink-0"
+          >
+            전송
+          </button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- 프로필 설정 모달 -->
+  <div id="profileModal" class="hidden fixed inset-0 z-40 bg-black/40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-stone-800">내 프로필 설정</h3>
+        <button id="closeProfileModalBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs text-stone-500 hover:bg-stone-100 cursor-pointer">
+          닫기
+        </button>
+      </div>
+      <div>
+        <label for="profileNameInput" class="block text-xs font-semibold text-stone-600 mb-1">닉네임</label>
+        <input
+          id="profileNameInput"
+          type="text"
+          maxlength="20"
+          class="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+        />
+      </div>
+      <div>
+        <span class="block text-xs font-semibold text-stone-600 mb-2">프로필 아이콘</span>
+        <div id="avatarPicker" class="grid grid-cols-6 gap-2"></div>
+      </div>
+      <div>
+        <span class="block text-xs font-semibold text-stone-600 mb-2">프로필 색상</span>
+        <div id="colorPicker" class="grid grid-cols-5 gap-2"></div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button
+          id="cancelProfileBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-semibold text-stone-700 cursor-pointer"
+        >
+          취소
+        </button>
+        <button
+          id="saveProfileBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-xs font-semibold text-white cursor-pointer"
+        >
+          저장
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 방 이름 변경 모달 -->
+  <div id="roomNameModal" class="hidden fixed inset-0 z-40 bg-black/40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <h3 class="text-base font-bold text-stone-800">방 이름 변경</h3>
+      <input
+        id="roomNameInput"
+        type="text"
+        maxlength="24"
+        placeholder="새 방 이름"
+        class="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+      />
+      <div class="flex justify-end gap-2">
+        <button
+          id="cancelRoomNameBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-semibold text-stone-700 cursor-pointer"
+        >
+          취소
+        </button>
+        <button
+          id="saveRoomNameBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-xs font-semibold text-white cursor-pointer"
+        >
+          변경
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      addDoc,
+      onSnapshot,
+      collection
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const AVATAR_OPTIONS = ["🍵", "🌱", "🥐", "🎧", "📷", "🌊", "🪴", "☕", "🍋", "📚", "🎨", "⛰️"];
+    const COLOR_OPTIONS = [
+      { id: "emerald", label: "세이지", cls: "bg-emerald-100 text-emerald-900" },
+      { id: "amber", label: "버터", cls: "bg-amber-100 text-amber-900" },
+      { id: "sky", label: "하늘", cls: "bg-sky-100 text-sky-900" },
+      { id: "rose", label: "코랄", cls: "bg-rose-100 text-rose-900" },
+      { id: "stone", label: "조약돌", cls: "bg-stone-200 text-stone-800" }
+    ];
+
+    const appId = typeof __app_id !== "undefined" && __app_id ? String(__app_id) : "soodabang-default";
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+
+    let myProfile = {
+      uid: "",
+      friendCode: "",
+      nickname: "친구",
+      avatar: "🍵",
+      colorId: "emerald",
+      online: true,
+      lastSeen: Date.now()
+    };
+    let roomName = "수다방";
+    let activeChat = { id: "main-soodabang", title: "수다방", type: "group" };
+    let allUsers = [];
+    let friendCodes = [];
+    let joinedChats = [];
+    let draftAvatar = "🍵";
+    let draftColorId = "emerald";
+
+    let unsubMessages = null;
+    let unsubUsers = null;
+    let unsubFriends = null;
+    let unsubJoined = null;
+    let unsubRoomMeta = null;
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showNotice(msg, isError = false) {
+      const el = document.getElementById("noticeBanner");
+      if (!el) return;
+      el.textContent = msg;
+      el.className = isError
+        ? "fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-rose-600 text-white text-sm font-medium shadow-lg"
+        : "fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-stone-800 text-white text-sm font-medium shadow-lg";
+      el.classList.remove("hidden");
+      clearTimeout(window.__noticeTimer);
+      window.__noticeTimer = setTimeout(() => {
+        el.classList.add("hidden");
+      }, 3000);
+    }
+
+    function getColorCls(colorId) {
+      return (COLOR_OPTIONS.find((c) => c.id === colorId) || COLOR_OPTIONS[0]).cls;
+    }
+
+    function generate8Code(seedStr = "") {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let hash = 0;
+      for (let i = 0; i < seedStr.length; i++) {
+        hash = (hash * 31 + seedStr.charCodeAt(i)) >>> 0;
+      }
+      let out = "";
+      for (let i = 0; i < 8; i++) {
+        const idx = (hash + i * 7919 + Math.floor(Math.random() * chars.length)) % chars.length;
+        out += chars[idx];
+      }
+      return out.slice(0, 8);
+    }
+
+    function sortByCreatedAt(arr) {
+      return [...arr].sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
+    }
+
+    function cleanupListeners() {
+      [unsubMessages, unsubUsers, unsubFriends, unsubJoined, unsubRoomMeta].forEach((fn) => {
+        if (typeof fn === "function") {
+          try { fn(); } catch (_) {}
+        }
+      });
+      unsubMessages = null;
+      unsubUsers = null;
+      unsubFriends = null;
+      unsubJoined = null;
+      unsubRoomMeta = null;
+    }
+
+    function switchTab(tabName) {
+      const lobbyView = document.getElementById("lobbyView");
+      const chatsListView = document.getElementById("chatsListView");
+      const roomView = document.getElementById("roomView");
+      const tabLobbyBtn = document.getElementById("tabLobbyBtn");
+      const tabChatsBtn = document.getElementById("tabChatsBtn");
+
+      lobbyView.classList.add("hidden");
+      chatsListView.classList.add("hidden");
+      roomView.classList.add("hidden");
+
+      tabLobbyBtn.className = "px-3.5 py-2 rounded-xl text-sm font-semibold bg-stone-100 hover:bg-stone-200 text-stone-700 transition cursor-pointer";
+      tabChatsBtn.className = "px-3.5 py-2 rounded-xl text-sm font-semibold bg-stone-100 hover:bg-stone-200 text-stone-700 transition cursor-pointer";
+
+      if (tabName === "lobby") {
+        lobbyView.classList.remove("hidden");
+        tabLobbyBtn.className = "px-3.5 py-2 rounded-xl text-sm font-semibold bg-amber-500 text-white shadow-sm transition cursor-pointer";
+      } else if (tabName === "chats") {
+        chatsListView.classList.remove("hidden");
+        tabChatsBtn.className = "px-3.5 py-2 rounded-xl text-sm font-semibold bg-amber-500 text-white shadow-sm transition cursor-pointer";
+        renderJoinedChats();
+      } else if (tabName === "room") {
+        roomView.classList.remove("hidden");
+      }
+    }
+
+    function renderProfileUI() {
+      document.getElementById("myHeaderAvatar").textContent = myProfile.avatar;
+      document.getElementById("myHeaderName").textContent = myProfile.nickname;
+      document.getElementById("myProfileName").textContent = myProfile.nickname;
+      document.getElementById("myFriendCode").textContent = myProfile.friendCode || "--------";
+
+      const quickNameInput = document.getElementById("quickNameInput");
+      if (quickNameInput && document.activeElement !== quickNameInput) {
+        quickNameInput.value = myProfile.nickname || "";
+      }
+
+      const badge = document.getElementById("myProfileBadge");
+      badge.className = `w-14 h-14 rounded-2xl ${getColorCls(myProfile.colorId)} flex items-center justify-center text-2xl font-bold shrink-0`;
+      badge.textContent = myProfile.avatar;
+
+      document.getElementById("roomTitleText").textContent = roomName || "수다방";
+    }
+
+    function renderFriendsList() {
+      const container = document.getElementById("friendsListContainer");
+      const usersByCode = new Map();
+      allUsers.forEach((u) => {
+        if (u.friendCode) usersByCode.set(String(u.friendCode).toUpperCase(), u);
+      });
+
+      const resolvedFriends = friendCodes.map((code) => {
+        const found = usersByCode.get(String(code).toUpperCase());
+        return found || {
+          friendCode: String(code).toUpperCase(),
+          nickname: `친구 (${code})`,
+          avatar: "🌱",
+          colorId: "stone",
+          online: false
+        };
+      });
+
+      const onlineCount = resolvedFriends.filter((f) => Boolean(f.online)).length;
+      document.getElementById("onlineFriendsCount").textContent = `온라인 ${onlineCount}명`;
+      document.getElementById("totalFriendsCount").textContent = `전체 ${resolvedFriends.length}명`;
+
+      if (resolvedFriends.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 text-sm text-stone-400">
+            아직 추가된 친구가 없어요. 8글자 ID로 친구를 추가해 보세요!
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = resolvedFriends.map((f) => {
+        const isOnline = Boolean(f.online);
+        return `
+          <div class="flex items-center justify-between gap-3 p-3 rounded-2xl border border-stone-100 hover:bg-stone-50 transition">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-2xl ${getColorCls(f.colorId)} flex items-center justify-center text-xl shrink-0">
+                ${escapeHtml(f.avatar || "🌱")}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-bold text-stone-800 truncate">${escapeHtml(f.nickname)}</span>
+                  <span class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full ${isOnline ? "bg-emerald-50 text-emerald-700" : "bg-stone-100 text-stone-500"}">
+                    <span class="w-1.5 h-1.5 rounded-full ${isOnline ? "bg-emerald-500" : "bg-stone-400"}"></span>
+                    ${isOnline ? "온라인" : "오프라인"}
+                  </span>
+                </div>
+                <p class="text-xs font-mono text-stone-500">${escapeHtml(f.friendCode)}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              data-dm-code="${escapeHtml(f.friendCode)}"
+              data-dm-name="${escapeHtml(f.nickname)}"
+              class="dm-start-btn px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition cursor-pointer shrink-0"
+            >
+              1대1 대화
+            </button>
+          </div>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".dm-start-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const code = btn.getAttribute("data-dm-code");
+          const name = btn.getAttribute("data-dm-name");
+          openDirectChat(code, name);
+        });
+      });
+    }
+
+    function renderJoinedChats() {
+      const container = document.getElementById("joinedChatsContainer");
+      const items = [
+        {
+          id: "main-soodabang",
+          title: roomName || "수다방",
+          subtitle: "함께 이야기 나누는 방",
+          type: "group"
+        },
+        ...joinedChats.filter((c) => c.id !== "main-soodabang")
+      ];
+
+      container.innerHTML = items.map((chat) => `
+        <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-stone-100 hover:bg-stone-50 transition">
+          <div class="min-w-0">
+            <p class="text-sm font-bold text-stone-800 truncate">${escapeHtml(chat.title)}</p>
+            <p class="text-xs text-stone-500 truncate">${escapeHtml(chat.subtitle || (chat.type === "dm" ? "1대1 대화" : "그룹 채팅"))}</p>
+          </div>
+          <button
+            type="button"
+            data-chat-id="${escapeHtml(chat.id)}"
+            data-chat-title="${escapeHtml(chat.title)}"
+            data-chat-type="${escapeHtml(chat.type || "dm")}"
+            class="enter-chat-btn px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-900 text-white text-xs font-semibold transition cursor-pointer shrink-0"
+          >
+            입장
+          </button>
+        </div>
+      `).join("");
+
+      container.querySelectorAll(".enter-chat-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          enterChatRoom({
+            id: btn.getAttribute("data-chat-id"),
+            title: btn.getAttribute("data-chat-title"),
+            type: btn.getAttribute("data-chat-type")
+          });
+        });
+      });
+    }
+
+    async function ensureJoinedChatSaved(chatInfo) {
+      if (!db || !currentUser || !chatInfo?.id) return;
+      try {
+        const ref = doc(db, "artifacts", appId, "users", currentUser.uid, "joinedChats", chatInfo.id);
+        await setDoc(ref, {
+          id: chatInfo.id,
+          title: chatInfo.title || "채팅방",
+          subtitle: chatInfo.type === "dm" ? "1대1 대화" : "그룹 채팅",
+          type: chatInfo.type || "dm",
+          updatedAt: Date.now()
+        }, { merge: true });
+      } catch (err) {
+        console.error("참여 채팅 저장 오류:", err);
+      }
+    }
+
+    function subscribeMessages(chatId) {
+      if (typeof unsubMessages === "function") {
+        try { unsubMessages(); } catch (_) {}
+        unsubMessages = null;
+      }
+      if (!db || !currentUser || !chatId) return;
+
+      const msgCol = collection(db, "artifacts", appId, "public", "data", `chat_${chatId}_messages`);
+      unsubMessages = onSnapshot(
+        msgCol,
+        (snap) => {
+          const msgs = [];
+          snap.forEach((d) => msgs.push({ id: d.id, ...d.data() }));
+          const sorted = sortByCreatedAt(msgs);
+          const container = document.getElementById("messagesContainer");
+          if (!container) return;
+
+          if (sorted.length === 0) {
+            container.innerHTML = `<div class="text-center text-xs text-stone-400 py-8">아직 메시지가 없어요. 첫 인사를 남겨보세요!</div>`;
+            return;
+          }
+
+          container.innerHTML = sorted.map((m) => {
+            const isMine = m.senderUid === currentUser.uid;
+            const timeStr = m.createdAt
+              ? new Date(Number(m.createdAt)).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })
+              : "";
+            return `
+              <div class="flex ${isMine ? "justify-end" : "justify-start"}">
+                <div class="max-w-[78%] rounded-2xl px-3.5 py-2.5 ${isMine ? "bg-amber-500 text-white" : "bg-white border border-stone-200 text-stone-800"} shadow-xs">
+                  ${!isMine ? `<div class="text-[11px] font-semibold text-stone-500 mb-0.5">${escapeHtml(m.senderAvatar || "")} ${escapeHtml(m.senderName || "친구")}</div>` : ""}
+                  <p class="text-sm break-words whitespace-pre-wrap">${escapeHtml(m.text || "")}</p>
+                  <div class="text-[10px] mt-1 ${isMine ? "text-amber-100 text-right" : "text-stone-400"}">${escapeHtml(timeStr)}</div>
+                </div>
+              </div>
+            `;
+          }).join("");
+          container.scrollTop = container.scrollHeight;
+        },
+        (err) => {
+          console.error("메시지 구독 오류:", err);
+          showNotice("대화 내용을 불러오지 못했어요.", true);
+        }
+      );
+    }
+
+    async function enterChatRoom(chatInfo) {
+      activeChat = {
+        id: chatInfo.id || "main-soodabang",
+        title: chatInfo.id === "main-soodabang" ? (roomName || "수다방") : (chatInfo.title || "채팅방"),
+        type: chatInfo.type || "group"
+      };
+      document.getElementById("activeChatTitle").textContent = activeChat.title;
+      document.getElementById("activeChatSubtitle").textContent = activeChat.type === "dm" ? "1대1 대화" : "실시간 수다방";
+      switchTab("room");
+      await ensureJoinedChatSaved(activeChat);
+      subscribeMessages(activeChat.id);
+    }
+
+    async function openDirectChat(friendCode, friendName) {
+      const myCode = String(myProfile.friendCode || "").toUpperCase();
+      const targetCode = String(friendCode || "").toUpperCase();
+      if (!myCode || !targetCode) return;
+      const pairId = "dm_" + [myCode, targetCode].sort().join("_");
+      await enterChatRoom({
+        id: pairId,
+        title: friendName || targetCode,
+        type: "dm"
+      });
+    }
+
+    async function saveProfileChanges(nickname, avatar, colorId) {
+      if (!db || !currentUser) return;
+      const cleanName = String(nickname || "").trim().slice(0, 20) || "친구";
+      const code = myProfile.friendCode || generate8Code(currentUser.uid);
+
+      myProfile = {
+        ...myProfile,
+        uid: currentUser.uid,
+        friendCode: code,
+        nickname: cleanName,
+        avatar: avatar || "🍵",
+        colorId: colorId || "emerald",
+        online: true,
+        lastSeen: Date.now()
+      };
+      renderProfileUI();
+
+      try {
+        await setDoc(doc(db, "artifacts", appId, "public", "data", "users", currentUser.uid), myProfile, { merge: true });
+        showNotice("프로필이 저장되었어요.");
+      } catch (err) {
+        console.error("프로필 저장 오류:", err);
+        showNotice("프로필 저장 중 오류가 발생했어요.", true);
+      }
+    }
+
+    async function addFriendByCode(rawCode) {
+      if (!db || !currentUser) return;
+      const code = String(rawCode || "").trim().toUpperCase();
+      if (!/^[A-Z0-9]{8}$/.test(code)) {
+        showNotice("친구 ID는 영문/숫자 8글자여야 해요.", true);
+        return;
+      }
+      if (code === String(myProfile.friendCode || "").toUpperCase()) {
+        showNotice("내 친구 ID는 추가할 수 없어요.", true);
+        return;
+      }
+      if (friendCodes.includes(code)) {
+        showNotice("이미 친구 목록에 있는 친구예요.");
+        return;
+      }
+
+      try {
+        await setDoc(
+          doc(db, "artifacts", appId, "users", currentUser.uid, "friends", code),
+          { friendCode: code, addedAt: Date.now() },
+          { merge: true }
+        );
+        document.getElementById("friendCodeInput").value = "";
+        showNotice(`${code} 친구를 추가했어요!`);
+      } catch (err) {
+        console.error("친구 추가 오류:", err);
+        showNotice("친구 추가 중 오류가 발생했어요.", true);
+      }
+    }
+
+    function openProfileModal() {
+      draftAvatar = myProfile.avatar || "🍵";
+      draftColorId = myProfile.colorId || "emerald";
+      document.getElementById("profileNameInput").value = myProfile.nickname || "친구";
+
+      const avatarPicker = document.getElementById("avatarPicker");
+      avatarPicker.innerHTML = AVATAR_OPTIONS.map((em) => `
+        <button
+          type="button"
+          data-av="${em}"
+          class="av-btn h-10 rounded-xl border text-lg flex items-center justify-center cursor-pointer ${em === draftAvatar ? "border-amber-500 bg-amber-50" : "border-stone-200 hover:bg-stone-50"}"
+        >${em}</button>
+      `).join("");
+      avatarPicker.querySelectorAll(".av-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          draftAvatar = b.getAttribute("data-av");
+          openProfileModal();
+        });
+      });
+
+      const colorPicker = document.getElementById("colorPicker");
+      colorPicker.innerHTML = COLOR_OPTIONS.map((c) => `
+        <button
+          type="button"
+          data-col="${c.id}"
+          class="col-btn py-2 px-1 rounded-xl border text-xs font-semibold cursor-pointer ${c.cls} ${c.id === draftColorId ? "ring-2 ring-amber-500 border-amber-500" : "border-transparent"}"
+        >${c.label}</button>
+      `).join("");
+      colorPicker.querySelectorAll(".col-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          draftColorId = b.getAttribute("data-col");
+          openProfileModal();
+        });
+      });
+
+      document.getElementById("profileModal").classList.remove("hidden");
+    }
+
+    function closeProfileModal() {
+      document.getElementById("profileModal").classList.add("hidden");
+    }
+
+    function bindUIEvents() {
+      document.getElementById("tabLobbyBtn").addEventListener("click", () => switchTab("lobby"));
+      document.getElementById("tabChatsBtn").addEventListener("click", () => switchTab("chats"));
+      document.getElementById("openGroupRoomBtn").addEventListener("click", () => {
+        enterChatRoom({ id: "main-soodabang", title: roomName || "수다방", type: "group" });
+      });
+      document.getElementById("backFromRoomBtn").addEventListener("click", () => switchTab("chats"));
+
+      document.getElementById("copyCodeBtn").addEventListener("click", () => {
+        const code = myProfile.friendCode || "";
+        if (!code) return;
+        const temp = document.createElement("textarea");
+        temp.value = code;
+        document.body.appendChild(temp);
+        temp.select();
+        try {
+          document.execCommand("copy");
+          showNotice("내 8글자 친구 ID를 복사했어요!");
+        } catch (_) {
+          showNotice(`내 ID: ${code}`);
+        } finally {
+          document.body.removeChild(temp);
+        }
+      });
+
+      document.getElementById("addFriendForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        addFriendByCode(document.getElementById("friendCodeInput").value);
+      });
+
+      document.getElementById("quickNameForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const nextName = document.getElementById("quickNameInput").value;
+        await saveProfileChanges(nextName, myProfile.avatar, myProfile.colorId);
+      });
+
+      document.getElementById("messageForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const input = document.getElementById("messageInput");
+        const text = String(input.value || "").trim();
+        if (!text || !db || !currentUser || !activeChat?.id) return;
+
+        input.value = "";
+        try {
+          await addDoc(
+            collection(db, "artifacts", appId, "public", "data", `chat_${activeChat.id}_messages`),
+            {
+              text,
+              senderUid: currentUser.uid,
+              senderCode: myProfile.friendCode || "",
+              senderName: myProfile.nickname || "친구",
+              senderAvatar: myProfile.avatar || "🍵",
+              createdAt: Date.now()
+            }
+          );
+          await ensureJoinedChatSaved(activeChat);
+        } catch (err) {
+          console.error("메시지 전송 오류:", err);
+          showNotice("메시지 전송에 실패했어요.", true);
+        }
+      });
+
+      document.getElementById("openProfileBtn").addEventListener("click", openProfileModal);
+      document.getElementById("closeProfileModalBtn").addEventListener("click", closeProfileModal);
+      document.getElementById("cancelProfileBtn").addEventListener("click", closeProfileModal);
+      document.getElementById("saveProfileBtn").addEventListener("click", async () => {
+        const nick = document.getElementById("profileNameInput").value;
+        await saveProfileChanges(nick, draftAvatar, draftColorId);
+        closeProfileModal();
+      });
+
+      document.getElementById("editRoomNameBtn").addEventListener("click", () => {
+        document.getElementById("roomNameInput").value = roomName || "수다방";
+        document.getElementById("roomNameModal").classList.remove("hidden");
+      });
+      document.getElementById("cancelRoomNameBtn").addEventListener("click", () => {
+        document.getElementById("roomNameModal").classList.add("hidden");
+      });
+      document.getElementById("saveRoomNameBtn").addEventListener("click", async () => {
+        const nextName = String(document.getElementById("roomNameInput").value || "").trim().slice(0, 24) || "수다방";
+        roomName = nextName;
+        renderProfileUI();
+        document.getElementById("roomNameModal").classList.add("hidden");
+        if (db && currentUser) {
+          try {
+            await setDoc(
+              doc(db, "artifacts", appId, "public", "data", "rooms", "main-soodabang"),
+              { name: nextName, updatedAt: Date.now() },
+              { merge: true }
+            );
+            showNotice(`방 이름이 '${nextName}'(으)로 바뀌었어요.`);
+          } catch (err) {
+            console.error("방 이름 저장 오류:", err);
+          }
+        }
+      });
+    }
+
+    async function startApp() {
+      bindUIEvents();
+      renderProfileUI();
+      switchTab("lobby");
+
+      try {
+        if (typeof __firebase_config === "undefined" || !__firebase_config) {
+          showNotice("연결 설정이 없어 임시 모드로 표시 중이에요.", true);
+          myProfile.friendCode = generate8Code("guest");
+          renderProfileUI();
+          return;
+        }
+
+        const firebaseConfig = typeof __firebase_config === "string"
+          ? JSON.parse(__firebase_config)
+          : __firebase_config;
+
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (!currentUser) {
+          showNotice("인증 세션을 시작할 수 없어요.", true);
+          return;
+        }
+
+        const userDocRef = doc(db, "artifacts", appId, "public", "data", "users", currentUser.uid);
+        const existingSnap = await getDoc(userDocRef);
+        const existingData = existingSnap.exists() ? existingSnap.data() : {};
+        const validCode = /^[A-Z0-9]{8}$/.test(String(existingData.friendCode || "").toUpperCase())
+          ? String(existingData.friendCode).toUpperCase()
+          : generate8Code(currentUser.uid);
+
+        myProfile = {
+          uid: currentUser.uid,
+          friendCode: validCode,
+          nickname: existingData.nickname || "친구",
+          avatar: existingData.avatar || "🍵",
+          colorId: existingData.colorId || "emerald",
+          online: true,
+          lastSeen: Date.now()
+        };
+        await setDoc(userDocRef, myProfile, { merge: true });
+        renderProfileUI();
+
+        unsubRoomMeta = onSnapshot(
+          doc(db, "artifacts", appId, "public", "data", "rooms", "main-soodabang"),
+          (snap) => {
+            if (snap.exists() && snap.data()?.name) {
+              roomName = String(snap.data().name);
+              renderProfileUI();
+            }
+          },
+          (err) => console.error("방 정보 구독 오류:", err)
+        );
+
+        unsubUsers = onSnapshot(
+          collection(db, "artifacts", appId, "public", "data", "users"),
+          (snap) => {
+            const list = [];
+            snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+            allUsers = list;
+            renderFriendsList();
+          },
+          (err) => console.error("사용자 목록 구독 오류:", err)
+        );
+
+        unsubFriends = onSnapshot(
+          collection(db, "artifacts", appId, "users", currentUser.uid, "friends"),
+          (snap) => {
+            const codes = [];
+            snap.forEach((d) => {
+              const c = String(d.data()?.friendCode || d.id || "").toUpperCase();
+              if (c) codes.push(c);
+            });
+            friendCodes = codes;
+            renderFriendsList();
+          },
+          (err) => console.error("친구 목록 구독 오류:", err)
+        );
+
+        unsubJoined = onSnapshot(
+          collection(db, "artifacts", appId, "users", currentUser.uid, "joinedChats"),
+          (snap) => {
+            const chats = [];
+            snap.forEach((d) => chats.push({ id: d.id, ...d.data() }));
+            joinedChats = chats.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+            renderJoinedChats();
+          },
+          (err) => console.error("참여 채팅 구독 오류:", err)
+        );
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user || null;
+          if (!currentUser) {
+            cleanupListeners();
+          }
+        });
+
+        window.addEventListener("beforeunload", () => {
+          cleanupListeners();
+        });
+      } catch (err) {
+        console.error("앱 시작 오류:", err);
+        showNotice("채팅 연결 중 오류가 발생했어요.", true);
+      }
+    }
+
+    startApp();
+  </script>
+</body>
+</html>
